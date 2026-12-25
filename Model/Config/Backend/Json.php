@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 namespace AnassTouatiCoder\Base\Model\Config\Backend;
 
+use AnassTouatiCoder\Base\Model\Config\JsonArray;
 use Magento\Framework\App\Cache\TypeListInterface;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\App\Config\Value;
@@ -57,14 +58,20 @@ class Json extends Value
      */
     public function beforeSave()
     {
+        // A save request uses a fresh backend instance, so check the stored value again.
+        $previous = JsonArray::decode($this->getOldValue(), $this->json);
         $value = $this->getValue();
-
+        if ($previous && ($value === null || (is_string($value) && trim($value) === ''))) {
+            throw new LocalizedException(__('Cannot replace a saved configuration with a missing JSON value.'));
+        }
         if (is_array($value)) {
-            $json = $this->json->serialize($value);
-            if ($json === false) {
-                throw new LocalizedException(__('Unable to encode configuration data to JSON format.'));
+            try {
+                $this->setValue($this->json->serialize($value));
+            } catch (\InvalidArgumentException $exception) {
+                throw new LocalizedException(__('Unable to encode configuration data as JSON.'), $exception);
             }
-            $this->setValue($json);
+        } else {
+            JsonArray::decode($value, $this->json);
         }
 
         return parent::beforeSave();
@@ -77,11 +84,10 @@ class Json extends Value
      */
     protected function _afterLoad()
     {
-        $value = $this->getValue();
-
-        if ($value) {
-            $decodedValue = $this->json->unserialize($value);
-            $this->setValue($decodedValue);
+        try {
+            $this->setValue(JsonArray::decode($this->getValue(), $this->json));
+        } catch (LocalizedException $exception) {
+            // Keep the original value so ImageSize can show a warning instead of submitting blank inputs.
         }
 
         return parent::_afterLoad();

@@ -18,7 +18,7 @@
         "php": "^7.0 || ^8.0"
     },
     "type": "magento2-module",
-    "version": "1.2.18",
+    "version": "1.2.19",
     "minimum-stability": "dev",
     "prefer-stable": true,
     "license": [

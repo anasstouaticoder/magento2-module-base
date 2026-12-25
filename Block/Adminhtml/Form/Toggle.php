@@ -22,15 +22,15 @@ class Toggle extends Field
      */
     protected function _getElementHtml(AbstractElement $element)
     {
-        $html = '<div class="admin__field-control toggle-switch">';
-        $html .= '<div class="switch"><input type="checkbox" id="' . $element->getHtmlId() . '" name="' . $element->getName() . '" class="admin__control-checkbox" ' . $element->serialize() . '>';
-        $html .= '<label class="switch-label" for="' . $element->getHtmlId() . '"></label></div>';
-        $html .= '</div>';
+        $id = $element->getHtmlId();
+        $name = $element->getName();
+        $disabled = $element->getDisabled() ? ' disabled="disabled"' : '';
+        $checked = $element->getValue() ? ' checked="checked"' : '';
 
-        return $html;
+        return '<div class="admin__field-control toggle-switch">'
+            . '<input type="hidden" name="' . $name . '" value="0"' . $disabled . ' />'
+            . '<div class="switch"><input type="checkbox" id="' . $id . '" name="' . $name . '"'
+            . ' class="admin__control-checkbox" value="1"' . $checked . $disabled . ' />'
+            . '<label class="switch-label" for="' . $id . '"></label></div></div>';
     }
-
-//    protected $_template = 'AnassTouatiCoder_Base::form/field/toggle.phtml';
-
-
 }

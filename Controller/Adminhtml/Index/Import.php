@@ -66,65 +66,79 @@ class Import extends DataMigration
             $fileContainer = $this->request->getFiles('import_file');
             if (isset($fileContainer['tmp_name'])) {
                 try {
-                    // Get uploaded file
-                    $file = $fileContainer['tmp_name'];
-                    $importData = $this->csv->getData($file);
-
-                    if (!empty($importData) && isset($importData[0][0]) && $importData[0][0] === $this->CSVHeader[0]) {
-                        array_shift($importData);
+                    $importData = $this->csv->getData($fileContainer['tmp_name']);
+                    $this->validateHeader(array_shift($importData));
+                    $dataToImport = $this->prepareDataToImport($importData);
+                    if (!$dataToImport) {
+                        throw new LocalizedException(__('The CSV file contains no data rows.'));
                     }
 
-                    $columnCount =  count($this->CSVHeader);
-                    if ($columnCount === 0) {
-                        $message = __('Please Make sure that the CSV file is not empty');
-                        $this->messageManager->addErrorMessage($message);
-                    } else {
-                        $dataToImport = $this->prepareDataToImport($importData);
-                        if (count($dataToImport) > 1) {
-                            $this->config->saveCSVContent($this->xmlPath, $dataToImport, $this->websiteId, $this->storeId);
-                            $message = __('Items have been imported.');
-                            $this->messageManager->addSuccessMessage($message);
-                        } else {
-                            $message = __('No valid items were found');
-                            $this->messageManager->addErrorMessage($message);
-                        }
-                    }
-                } catch (LocalizedException|\Exception $e) {
-                    $message = __('An error occurred');
-                    $this->messageManager->addErrorMessage(__('An error occurred while importing CSV file: %1', $e->getMessage()));
-                    $this->messageManager->addErrorMessage(__('$e' . $e->getRawMessage()));
+                    $this->config->saveCSVContent($this->xmlPath, $dataToImport, $this->websiteId, $this->storeId);
+                    $message = __('Items have been imported.');
+                    $this->messageManager->addSuccessMessage($message);
+                } catch (\Exception $e) {
+                    $message = $e->getMessage();
+                    $this->messageManager->addErrorMessage($message);
                 }
             } else {
-                $this->messageManager->addErrorMessage(__('Please upload a file and submit'));
+                $message = __('Please upload a file and submit');
+                $this->messageManager->addErrorMessage($message);
             }
         }
         return $result->setData([$message]);
     }
 
+    private function validateHeader(?array $header): void
+    {
+        if (!$header || $header === [null]) {
+            throw new LocalizedException(__('The CSV header is missing.'));
+        }
+
+        // A UTF-8 BOM prevents fgetcsv from recognizing the first quoted label.
+        if (strncmp((string)$header[0], "\xEF\xBB\xBF", 3) === 0) {
+            $header[0] = str_getcsv(substr($header[0], 3), ',', '"', '\\')[0];
+        }
+        if ($header !== $this->CSVHeader) {
+            throw new LocalizedException(__('Invalid CSV header. Expected: %1', implode(', ', $this->CSVHeader)));
+        }
+    }
+
     /**
-     * @param $importData
+     * @param array $importData
      * @return array
+     * @throws LocalizedException
      */
     protected function prepareDataToImport($importData): array
     {
         $dataToImport = [];
-        foreach ($importData as $data) {
-            if (count($data) === count($this->fields)) {
-                $row = [];
-                $iterator = 0;
-                foreach ($this->fields as $field => $fieldType) {
-                    switch ($fieldType) {
-                        case 'select':
-                            $row[$field] = [$data[$iterator]];
-                            break;
-                        default:
-                            $row[$field] = $data[$iterator];
-                            break;
-                    }
-                    $iterator++;
-                }
-                $dataToImport[uniqid('_')] = $row;
+        foreach ($importData as $index => $data) {
+            if ($data === [null]) {
+                continue;
             }
+
+            $rowNumber = $index + 2;
+            if (count($data) !== count($this->fields)) {
+                throw new LocalizedException(
+                    __('CSV row %1: expected %2 columns, found %3.', $rowNumber, count($this->fields), count($data))
+                );
+            }
+            if ($data === $this->CSVHeader) {
+                throw new LocalizedException(__('CSV row %1: repeated header.', $rowNumber));
+            }
+
+            $row = [];
+            $column = 0;
+            foreach ($this->fields as $field => $fieldType) {
+                $value = $data[$column];
+                if (!empty($this->requiredFields[$field]) && trim((string)$value) === '') {
+                    throw new LocalizedException(
+                        __('CSV row %1: %2 is required.', $rowNumber, $this->CSVHeader[$column])
+                    );
+                }
+                $row[$field] = $fieldType === 'select' ? [$value] : $value;
+                $column++;
+            }
+            $dataToImport[uniqid('_')] = $row;
         }
 
         return $dataToImport;
