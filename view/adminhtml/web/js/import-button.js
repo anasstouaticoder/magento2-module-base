@@ -8,22 +8,27 @@ define([
     'jquery',
     'Magento_Ui/js/modal/modal',
     'Magento_Ui/js/modal/alert',
-    'mage/translate',
-    'jquery/ui',
-    'jquery/file-uploader'
+    'mage/translate'
 ], function ($, modal, alert) {
     'use strict';
 
     return function (config, element) {
-        let options = {
+        const fileInput = $('<input type="file" name="import_file" />');
+        let popup;
+        const options = {
             buttons: [{
                 text: $.mage.__('Import'),
                 class: 'action-primary sitemap-import',
                 click: function () {
-                    let formData = new FormData();
-                    formData.append('import_file', $('#import_file_sitemap')[0].files[0]);
+                    const file = fileInput[0].files[0];
+                    if (!file) {
+                        alert({content: $.mage.__('Select a CSV file to import.')});
+                        return;
+                    }
+                    const formData = new FormData();
+                    formData.append('import_file', file);
                     formData.append('store_id', config.storeId);
-                    formData.append('webiste_id', config.webSiteId);
+                    formData.append('website_id', config.webSiteId);
                     formData.append('form_key', config.formKey);
                     formData.append('data_config', config.dataConfig);
 
@@ -65,23 +70,14 @@ define([
             title: $.mage.__('Import CSV'),
             type: 'popup'
         };
-        $('#import_file_sitemap').fileupload({
-            dataType: 'csv',
-            add: function (e, data) {
-                var fileName = data.files[0].name;
-                $('#import_file_name').text(fileName);
-            }
-        });
-
         $(element).click(function () {
-            if (document.getElementById('import_file_sitemap') === null) {
-                let modalContent = '<p>' + $.mage.__('Select a CSV file to import.') + '</p>' +
-                    '<input type="file" name="import_file" id="import_file_sitemap"/>' +
-                    '<span id="import_file_name"></span>';
-                config.content += modalContent;
+            if (!popup) {
+                popup = $('<div/>').html(config.content)
+                    .append($('<p/>').text($.mage.__('Select a CSV file to import.')))
+                    .append(fileInput)
+                    .modal(options);
             }
-
-            let popup = $('<div/>').html(config.content).modal(options);
+            fileInput.val('');
             popup.modal('openModal');
         });
     };

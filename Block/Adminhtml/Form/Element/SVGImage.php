@@ -35,7 +35,7 @@ class SVGImage extends File
     {
         $html = '';
         if ((string)$this->getValue()) {
-            $label = __('Delete File');
+            $label = $this->_escaper->escapeHtml((string)__('Delete File'));
             $html .= '<br/><input type="checkbox" name="' .
                 parent::getName() .
                 '[delete]" value="1" class="checkbox" id="' .
@@ -50,7 +50,6 @@ class SVGImage extends File
                 '> ' .
                 $label .
                 '</label>';
-            $html .= '</div>';
         }
         return $html;
     }

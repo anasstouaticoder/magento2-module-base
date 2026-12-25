@@ -19,25 +19,12 @@ class ColorPicker extends Field
      */
     protected function _getElementHtml(AbstractElement $element)
     {
-        $element->setData('extra_params', 'style="width:50px;" data-hex="true"');
-        $html = parent::_getElementHtml($element);
-        $html .= <<<HTML
-            <script>
-                require(['jquery', 'jquery/colorpicker/js/colorpicker'], function ($) {
-                    $(document).ready(function () {
-                        $('#{$element->getHtmlId()}').css('backgroundColor', $('#{$element->getHtmlId()}').val());
-                        $('#{$element->getHtmlId()}').ColorPicker({
-                            color: $('#{$element->getHtmlId()}').val(),
-                            onChange: function (hsb, hex, rgb) {
-                                $('#{$element->getHtmlId()}').val('#' + hex);
-                                $('#{$element->getHtmlId()}').css('backgroundColor', '#' + hex);
-                            }
-                        });
-                    });
-                });
-            </script>
-HTML;
+        $element->addCustomAttribute('data-hex', 'true');
+        $element->addCustomAttribute(
+            'data-mage-init',
+            $this->_escaper->escapeHtmlAttr('{"AnassTouatiCoder_Base/js/color-picker":{}}')
+        );
 
-        return $html;
+        return parent::_getElementHtml($element);
     }
 }

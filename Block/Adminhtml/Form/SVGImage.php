@@ -26,7 +26,11 @@ class SVGImage extends Field
         // display SVG content from the database if available
         if ($value) {
             $imageSrc = 'data:image/svg+xml;base64,' . base64_encode($value);
-            $imageHtml = '<br/><img src="' . $imageSrc . '" alt="Uploaded SVG Image" width="100" height="100" />';
+            $imageHtml = sprintf(
+                '<br/><img src="%s" alt="%s" width="100" height="100" />',
+                $this->_escaper->escapeHtmlAttr($imageSrc),
+                $this->_escaper->escapeHtmlAttr((string)__('Uploaded SVG Image'))
+            );
         }
 
         $html = $imageHtml !== '' ? $imageHtml : '<br/><br/><br/>';

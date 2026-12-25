@@ -12,6 +12,7 @@ namespace AnassTouatiCoder\Base\Block\Adminhtml\Form;
 use Exception;
 use Magento\Backend\Block\Template\Context;
 use Magento\Backend\Block\Widget\Button;
+use Magento\Config\Block\System\Config\Form;
 use Magento\Config\Block\System\Config\Form\Field\FieldArray\AbstractFieldArray;
 use Magento\Framework\DataObject;
 use Magento\Framework\View\Element\BlockInterface;
@@ -86,23 +87,19 @@ class FieldArray extends AbstractFieldArray
     }
 
     /**
-     * {@inheritDoc}
-     */
-    protected function _construct()
-    {
-        if (!$this->_addButtonLabel) {
-            $this->_addButtonLabel = __('Add New %1',  $this->config ['field_name'] ?? '');
-        }
-        parent::_construct();
-    }
-
-    /**
      * Add import export buttons
      * @return string
      * @throws Exception
      */
     protected function _toHtml()
     {
+        // Magento reuses this renderer for every field with the same frontend model.
+        $this->dataConfig = null;
+        $this->config = [];
+        $this->genericRenderer = [];
+        $this->_columns = [];
+        $this->_isPreparedToRender = false;
+
         foreach (self::ADDITIONAL_BUTTON_LIST as $buttonAlias => $buttonData) {
             $this->getGenerateComponentData($buttonData);
             $this->setChild(
@@ -125,12 +122,13 @@ class FieldArray extends AbstractFieldArray
         $element['data_attribute']['mage-init'][$jsComponentName]['url'] =
             $this->getUrl($element['data_attribute']['mage-init'][$jsComponentName]['url']);
 
-        $element['data_attribute']['mage-init'][$jsComponentName]['dataConfig'] = $this->getDataConfig();
-        $element['data_attribute']['mage-init'][$jsComponentName]['webSiteId'] =
-            $this->getRequest()->getParam('website');
-        $element['data_attribute']['mage-init'][$jsComponentName]['storeId'] =
-            $this->getRequest()->getParam('store');
-        $element['data_attribute']['mage-init'][$jsComponentName]['formKey'] = $this->getFormKey();
+        $scope = $this->getElement()->getData('scope');
+        $scopeId = (int)$this->getElement()->getData('scope_id');
+        $component = &$element['data_attribute']['mage-init'][$jsComponentName];
+        $component['dataConfig'] = $this->getDataConfig();
+        $component['webSiteId'] = $scope === Form::SCOPE_WEBSITES ? $scopeId : 0;
+        $component['storeId'] = $scope === Form::SCOPE_STORES ? $scopeId : 0;
+        $component['formKey'] = $this->getFormKey();
     }
 
     /**
@@ -157,7 +155,8 @@ class FieldArray extends AbstractFieldArray
      */
     protected function _prepareToRender()
     {
-        $this->config = $this->_scopeConfig->getValue($this->dataConfig);
+        $this->config = $this->_scopeConfig->getValue($this->getDataConfig());
+        $this->_addButtonLabel = __('Add New %1', $this->config['field_name'] ?? '');
         foreach ($this->config['field_list'] as $element) {
             $elementData = [
                 'label' => __($element['label']),

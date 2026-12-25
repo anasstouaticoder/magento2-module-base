@@ -13,6 +13,7 @@ use AnassTouatiCoder\Base\Model\Config;
 use Magento\Framework\App\Action\HttpPostActionInterface;
 use Magento\Framework\App\Request\Http as HttpRequest;
 use Magento\Framework\App\Response\Http\FileFactory;
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\File\Csv;
 
 abstract class DataMigration implements HttpPostActionInterface
@@ -67,6 +68,9 @@ abstract class DataMigration implements HttpPostActionInterface
      */
     protected $fields;
 
+    /** @var bool[] */
+    protected $requiredFields = [];
+
     /**
      * @param HttpRequest $request
      * @param FileFactory $fileFactory
@@ -92,8 +96,25 @@ abstract class DataMigration implements HttpPostActionInterface
      */
     protected function initScopeIds(): void
     {
-        $this->websiteId = (int)$this->request->getParam('website_id');
-        $this->storeId = (int)$this->request->getParam('store_id');
+        // Older cached import scripts sent the website ID under a misspelled key.
+        $websiteId = $this->request->getParam('website_id', $this->request->getParam('webiste_id'));
+        $this->websiteId = $this->parseScopeId($websiteId);
+        $this->storeId = $this->parseScopeId($this->request->getParam('store_id'));
+        if ($this->websiteId && $this->storeId) {
+            throw new LocalizedException(__('Select a single configuration scope.'));
+        }
+    }
+
+    private function parseScopeId($value): int
+    {
+        if ($value === null || $value === '') {
+            return 0;
+        }
+        $id = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]);
+        if ($id === false) {
+            throw new LocalizedException(__('Invalid configuration scope ID.'));
+        }
+        return $id;
     }
 
     /**
@@ -114,12 +135,7 @@ abstract class DataMigration implements HttpPostActionInterface
         foreach ($dataConfig['field_list'] as $element) {
             $this->CSVHeader[] = $element['label'];
             $this->fields[$element['name']] = $element['type'];
+            $this->requiredFields[$element['name']] = !empty($element['required']);
         }
-
-        $this->CSVdata = $this->config->getCSVContent(
-            $this->xmlPath ?? '',
-            $this->websiteId,
-            $this->storeId
-        );
     }
 }

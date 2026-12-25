@@ -55,19 +55,33 @@ class MultiSelectChooser extends Multiselect
     public function getElementHtml()
     {
         $this->addClass('admin__field-control admin__control-grouped');
-        $html = <<<HTML
-<div id="{$this->getHtmlId()}" {$this->serialize($this->getHtmlAttributes())}  {$this->_getUiId()}
-data-bind="scope:'{$this->getOriginalName()}'" data-index="index">
+        $name = $this->getOriginalName();
+        $scope = $this->_escaper->escapeHtmlAttr($this->json->serialize($this->getComponentName()));
+        $disabled = $this->getDisabled() ? ' disabled="disabled"' : '';
+        $attributes = $disabled;
+        foreach (['title', 'class', 'size', 'tabindex', 'data-form-part', 'data-role', 'data-action'] as $key) {
+            $value = $this->getData($key);
+            if (is_scalar($value)) {
+                $attributes .= ' ' . $key . '="' . $this->_escaper->escapeHtmlAttr($value) . '"';
+            }
+        }
+
+        return <<<HTML
+<div id="{$this->getHtmlId()}"{$attributes} {$this->_getUiId()}
+     data-bind="scope: {$scope}" data-index="index">
 <!-- ko foreach: elems() -->
-<input type="hidden" name="{$this->getOriginalName()}" data-bind="value: value" ></input>
+<input type="hidden" name="{$name}" data-bind="value: value"{$disabled}>
 <!-- ko template: elementTmpl --><!-- /ko -->
 <!-- /ko -->
-
 </div>
 {$this->getAfterElementHtml()}
 HTML;
+    }
 
-        return $html;
+    private function getComponentName(): string
+    {
+        // Magento's getName() returns an HTML-escaped name. JSON needs the original text.
+        return html_entity_decode($this->getOriginalName(), ENT_QUOTES, 'UTF-8');
     }
 
     /**
@@ -93,47 +107,32 @@ HTML;
      */
     public function getAfterElementHtml()
     {
-        $items = $this->json->serialize($this->getItems());
-        $values = $this->json->serialize($this->getValues());
-        $html = <<<HTML
-<script type="text/x-magento-init">
-{
-"*": {
-"Magento_Ui/js/core/app": {
-"components": {
-"{$this->getOriginalName()}": {
-"component": "uiComponent",
-"children": {
-"select_{$this->getOriginalName()}": {
-"component": "AnassTouatiCoder_Base/js/multiselect-chooser",
-"config": {
-"filterOptions": true,
-"disableLabel": true,
-"chipsEnabled": true,
-"levelsVisibility": "1",
-"elementTmpl": "ui/grid/filters/elements/ui-select",
-"targetElementName": "{$this->getOriginalName()}",
-"options": {$items},
-"value": {$values},
-"listens": {
-"index=create_category:responseData": "setParsed",
-"newOption": "toggleOptionSelected"
-},
-"config": {
-"dataScope": "select_{$this->getOriginalName()}",
-"sortOrder": 10
-}
-}
-}
-}
-}
-}
-}
-}
-}
-</script>
-HTML;
-        return $html;
+        $name = $this->getComponentName();
+        $child = 'select_' . $name;
+        $select = [
+            'component' => 'AnassTouatiCoder_Base/js/multiselect-chooser',
+            'config' => [
+                'filterOptions' => true,
+                'disableLabel' => true,
+                'chipsEnabled' => true,
+                'levelsVisibility' => '1',
+                'elementTmpl' => 'ui/grid/filters/elements/ui-select',
+                'targetElementName' => $name,
+                'options' => $this->getItems(),
+                'value' => $this->getValues(),
+                'listens' => [
+                    'index=create_category:responseData' => 'setParsed',
+                    'newOption' => 'toggleOptionSelected'
+                ],
+                'config' => ['dataScope' => $child, 'sortOrder' => 10]
+            ]
+        ];
+        $components = [$name => ['component' => 'uiComponent', 'children' => [$child => $select]]];
+        $init = ['*' => ['Magento_Ui/js/core/app' => ['components' => $components]]];
+        // Keep angle brackets out of the script body without HTML-encoding the JSON.
+        $json = str_replace(['<', '>'], ['\u003C', '\u003E'], $this->json->serialize($init));
+
+        return '<script type="text/x-magento-init">' . $json . '</script>';
     }
 
     /**

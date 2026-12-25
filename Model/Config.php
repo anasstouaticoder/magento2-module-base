@@ -7,9 +7,11 @@
  */
 namespace AnassTouatiCoder\Base\Model;
 
+use AnassTouatiCoder\Base\Model\Config\JsonArray;
 use Magento\Framework\App\Config\ConfigResource\ConfigInterface;
 use Magento\Framework\App\Config\ScopeConfigInterface;
 use Magento\Framework\App\ObjectManager;
+use Magento\Framework\Exception\LocalizedException;
 use Magento\Framework\Serialize\Serializer\Json;
 
 class Config
@@ -64,9 +66,11 @@ class Config
     }
 
     /**
+     * @param string $xmlPath
      * @param int $websiteId
      * @param int $storeId
-     * @return mixed
+     * @return array
+     * @throws LocalizedException
      */
     public function getCSVContent(string $xmlPath, int $websiteId, int $storeId)
     {
@@ -92,22 +96,33 @@ class Config
     /**
      * @param string $scope
      * @param $scopeCode
-     * @return mixed
+     * @return array
+     * @throws LocalizedException
      */
     protected function getConfigValue(string $scope = ScopeConfigInterface::SCOPE_TYPE_DEFAULT, $scopeCode = null)
     {
         $value = $this->scopeConfig->getValue($this->xmlPath, $scope, $scopeCode);
-        return json_decode($value, true);
+        $rows = JsonArray::decode($value, $this->serializer);
+        foreach ($rows as $row) {
+            if (!is_array($row)) {
+                throw new LocalizedException(__('The saved CSV configuration contains an invalid row.'));
+            }
+        }
+        return $rows;
     }
 
     /**
+     * @param string $xmlPath
      * @param array $data
      * @param int $websiteId
      * @param int $storeId
      * @return void
+     * @throws LocalizedException
      */
     public function saveCSVContent(string $xmlPath, array $data, int $websiteId, int $storeId)
     {
+        // Validate the existing scope before the import replaces its entire table.
+        $this->getCSVContent($xmlPath, $websiteId, $storeId);
         $this->xmlPath = $xmlPath;
         if ($websiteId) {
             $this->saveConfigValue($data, self::SCOPE_TYPE_WEBSITES, $websiteId);

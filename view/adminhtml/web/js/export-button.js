@@ -36,7 +36,9 @@ define([
                 },
                 error: function (xhr, status, error) {
                     let errorMessage = $.mage.__('An error occurred: ') + error;
-                    if (xhr.status == 401) {
+                    if (xhr.status === 422) {
+                        errorMessage = $.mage.__('The saved configuration is invalid and cannot be exported.');
+                    } else if (xhr.status == 401) {
                         errorMessage = $.mage.__('You are no longer logged in! Please refresh the page');
                     }
                     alert({
